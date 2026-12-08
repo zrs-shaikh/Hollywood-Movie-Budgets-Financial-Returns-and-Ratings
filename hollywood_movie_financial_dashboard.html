@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hollywood Movie Profitability Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <style>
+    * {
+      font-family: Arial, Helvetica, sans-serif !important;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+
+  <!-- Clean Minimalistic White & Cyan Header -->
+  <header class="bg-white border-b-2 border-cyan-500">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+      <h1 class="text-2xl font-bold text-slate-900">
+        Hollywood Movie Profitability Dashboard
+      </h1>
+      <p class="mt-1 text-sm text-slate-600">
+        Explore movie profitability with interactive filters &bull; Cyan = Profitable, Slate = Loss
+      </p>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Interactive filters and production-budget slider -->
+    <section aria-label="Filters" class="bg-cyan-50/50 border border-cyan-200 rounded-md p-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- Budget Tier -->
+        <div>
+          <label for="tierFilter" class="block text-xs font-bold uppercase text-cyan-900 mb-1">Budget Tier</label>
+          <select id="tierFilter" class="w-full bg-white border border-cyan-300 rounded px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-cyan-600">
+            <option value="All">All Tiers</option>
+            <option value="Indie (<$15M)">Indie (&lt;$15M)</option>
+            <option value="Mid ($15M-$60M)">Mid ($15M–$60M)</option>
+            <option value="Tentpole ($60M-$150M)">Tentpole ($60M–$150M)</option>
+            <option value="Blockbuster (>$150M)">Blockbuster (&gt;$150M)</option>
+          </select>
+        </div>
+
+        <!-- Profitability Outcome -->
+        <div>
+          <label for="outcomeFilter" class="block text-xs font-bold uppercase text-cyan-900 mb-1">Profitability Outcome</label>
+          <select id="outcomeFilter" class="w-full bg-white border border-cyan-300 rounded px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-cyan-600">
+            <option value="All">All Outcomes</option>
+            <option value="Profitable">Profitable (Revenue &gt; Budget)</option>
+            <option value="Loss">Loss (Revenue &le; Budget)</option>
+          </select>
+        </div>
+
+        <!-- Primary Genre -->
+        <div>
+          <label for="genreFilter" class="block text-xs font-bold uppercase text-cyan-900 mb-1">Primary Genre</label>
+          <select id="genreFilter" class="w-full bg-white border border-cyan-300 rounded px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-cyan-600">
+            <option value="All">All Genres</option>
+            <option value="Action">Action</option>
+            <option value="Adventure">Adventure</option>
+            <option value="Animation">Animation</option>
+            <option value="Comedy">Comedy</option>
+            <option value="Crime">Crime</option>
+            <option value="Drama">Drama</option>
+            <option value="Horror">Horror</option>
+            <option value="Romance">Romance</option>
+            <option value="Sci-Fi">Sci-Fi</option>
+            <option value="Thriller">Thriller</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-4 pt-4 border-t border-cyan-200">
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <label for="budgetSlider" class="text-xs font-bold uppercase text-cyan-900">Maximum Production Budget</label>
+          <output id="budgetSliderValue" for="budgetSlider" class="text-sm font-bold text-cyan-800">$300M</output>
+        </div>
+        <input id="budgetSlider" type="range" min="0" max="300000000" step="5000000" value="300000000" class="w-full accent-cyan-600 cursor-pointer" />
+        <div class="flex justify-between text-xs text-slate-500 mt-1"><span>$0</span><span>$150M</span><span>$300M</span></div>
+      </div>
+    </section>
+
+    <!-- 5 Clean White KPI Summary Cards with Cyan Top Border -->
+    <section aria-label="Key Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white border border-cyan-200 border-t-4 border-t-cyan-600 rounded-md p-4">
+        <div class="text-xs font-bold uppercase text-slate-500">Filtered Films</div>
+        <div id="kpiCount" class="mt-2 text-2xl font-bold text-slate-900">—</div>
+        <div id="kpiCountPct" class="mt-1 text-xs text-cyan-700">100% of sample</div>
+      </div>
+
+      <div class="bg-white border border-cyan-200 border-t-4 border-t-cyan-600 rounded-md p-4">
+        <div class="text-xs font-bold uppercase text-slate-500">Median Budget</div>
+        <div id="kpiMedianBudget" class="mt-2 text-2xl font-bold text-slate-900">—</div>
+        <div class="mt-1 text-xs text-slate-500">Production cost</div>
+      </div>
+
+      <div class="bg-white border border-cyan-200 border-t-4 border-t-cyan-600 rounded-md p-4">
+        <div class="text-xs font-bold uppercase text-slate-500">Median Revenue</div>
+        <div id="kpiMedianRevenue" class="mt-2 text-2xl font-bold text-cyan-700">—</div>
+        <div class="mt-1 text-xs text-slate-500">Worldwide gross</div>
+      </div>
+
+      <div class="bg-white border border-cyan-200 border-t-4 border-t-cyan-600 rounded-md p-4">
+        <div class="text-xs font-bold uppercase text-slate-500">Median Net Profit</div>
+        <div id="kpiMedianProfit" class="mt-2 text-2xl font-bold text-slate-900">—</div>
+        <div class="mt-1 text-xs text-slate-500">Revenue minus budget</div>
+      </div>
+
+      <div class="bg-white border border-cyan-200 border-t-4 border-t-cyan-600 rounded-md p-4">
+        <div class="text-xs font-bold uppercase text-slate-500">Hit Rate &amp; Med. ROI</div>
+        <div id="kpiProfitRate" class="mt-2 text-2xl font-bold text-cyan-700">—</div>
+        <div id="kpiMedianROI" class="mt-1 text-xs text-slate-600">Median ROI: —</div>
+      </div>
+    </section>
+
+    <!-- Simple Selected Film Detail Strip -->
+    <section id="selectedMovieStrip" class="hidden bg-cyan-50 border border-cyan-400 rounded-md px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+      <div>
+        <span class="font-bold text-cyan-900" id="spotTitle"></span>
+        <span class="text-slate-600 ml-2" id="spotDetails"></span>
+      </div>
+      <button id="closeSpotlightBtn" class="text-xs font-bold text-cyan-800 hover:underline self-start sm:self-center cursor-pointer">
+        Close
+      </button>
+    </section>
+
+    <!-- Two financial charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <section class="bg-white border border-cyan-200 rounded-md p-4">
+        <div class="pb-3 border-b border-cyan-100">
+          <h2 class="text-base font-bold text-slate-900">Net Profit by Production Budget</h2>
+          <p class="text-xs text-slate-500">Each point represents a film. Dashed line marks break-even.</p>
+        </div>
+        <div id="profitChart" class="w-full h-[400px] mt-2"></div>
+      </section>
+      <section class="bg-white border border-cyan-200 rounded-md p-4">
+        <div class="pb-3 border-b border-cyan-100">
+          <h2 class="text-base font-bold text-slate-900">Return on Investment (ROI) by Production Budget</h2>
+          <p class="text-xs text-slate-500">ROI is calculated as net profit divided by production budget.</p>
+        </div>
+        <div id="roiChart" class="w-full h-[400px] mt-2"></div>
+      </section>
+    </div>
+
+    <!-- Clean Minimalistic Data Table -->
+    <section class="bg-white border border-cyan-200 rounded-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-cyan-100 bg-cyan-50/40 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Movie Financial Data Table</h2>
+          <p id="tableSummaryText" class="text-xs text-slate-500">Click column headers to sort</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-cyan-50 border-b border-cyan-200 text-xs font-bold uppercase text-cyan-950 select-none">
+              <th data-sort="title" class="sort-header py-3 px-4 cursor-pointer hover:bg-cyan-100">Title <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="year" class="sort-header py-3 px-3 cursor-pointer hover:bg-cyan-100">Year <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="genre" class="sort-header py-3 px-3 cursor-pointer hover:bg-cyan-100">Genre <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="budget" class="sort-header py-3 px-3 text-right cursor-pointer hover:bg-cyan-100">Budget <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="revenue" class="sort-header py-3 px-3 text-right cursor-pointer hover:bg-cyan-100">Revenue <span class="sort-icon text-cyan-700">↓</span></th>
+              <th data-sort="profit" class="sort-header py-3 px-3 text-right cursor-pointer hover:bg-cyan-100">Net Profit <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="roi" class="sort-header py-3 px-3 text-right cursor-pointer hover:bg-cyan-100">ROI % <span class="sort-icon text-cyan-700">↕</span></th>
+              <th data-sort="vote_average" class="sort-header py-3 px-4 text-right cursor-pointer hover:bg-cyan-100">Rating <span class="sort-icon text-cyan-700">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="moviesTableBody" class="divide-y divide-cyan-100 text-sm">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slate-400 border-t border-cyan-100 mt-6">
+    Hollywood Movie Profitability Dashboard &bull; Embedded Movie Sample
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. EMBEDDED REPRESENTATIVE DATASET (~68 HOLLYWOOD FILMS)
+    // =========================================================================
+    const RAW_MOVIES = [
+      // Blockbusters (>$150M)
+      { title: "Avatar", year: 2009, month: 12, genre: "Sci-Fi", budget: 237000000, revenue: 2787965087, vote_average: 7.2 },
+      { title: "Star Wars: The Force Awakens", year: 2015, month: 12, genre: "Sci-Fi", budget: 245000000, revenue: 2068223624, vote_average: 7.5 },
+      { title: "Titanic", year: 1997, month: 11, genre: "Romance", budget: 200000000, revenue: 1845034188, vote_average: 7.5 },
+      { title: "The Avengers", year: 2012, month: 4, genre: "Action", budget: 220000000, revenue: 1519557910, vote_average: 7.4 },
+      { title: "Jurassic World", year: 2015, month: 6, genre: "Adventure", budget: 150000000, revenue: 1513528810, vote_average: 6.5 },
+      { title: "Furious 7", year: 2015, month: 4, genre: "Action", budget: 190000000, revenue: 1506249360, vote_average: 7.3 },
+      { title: "Avengers: Age of Ultron", year: 2015, month: 4, genre: "Action", budget: 280000000, revenue: 1405403694, vote_average: 7.3 },
+      { title: "Toy Story 3", year: 2010, month: 6, genre: "Animation", budget: 200000000, revenue: 1066969703, vote_average: 7.6 },
+      { title: "The Dark Knight", year: 2008, month: 7, genre: "Action", budget: 185000000, revenue: 1004558444, vote_average: 8.3 },
+      { title: "Inception", year: 2010, month: 7, genre: "Sci-Fi", budget: 160000000, revenue: 825532764, vote_average: 8.1 },
+      { title: "Interstellar", year: 2014, month: 11, genre: "Sci-Fi", budget: 165000000, revenue: 675120017, vote_average: 8.1 },
+      { title: "Inside Out", year: 2015, month: 6, genre: "Animation", budget: 175000000, revenue: 857611174, vote_average: 7.9 },
+      { title: "Skyfall", year: 2012, month: 10, genre: "Action", budget: 200000000, revenue: 1108561013, vote_average: 6.9 },
+      { title: "Pirates of the Caribbean: Dead Man's Chest", year: 2006, month: 6, genre: "Adventure", budget: 200000000, revenue: 1065659812, vote_average: 7.0 },
+      { title: "The Lone Ranger", year: 2013, month: 7, genre: "Adventure", budget: 255000000, revenue: 89289910, vote_average: 5.9 },
+      { title: "John Carter", year: 2012, month: 3, genre: "Sci-Fi", budget: 260000000, revenue: 284139100, vote_average: 6.1 },
+      { title: "King Arthur: Legend of the Sword", year: 2017, month: 5, genre: "Adventure", budget: 175000000, revenue: 148675066, vote_average: 6.5 },
+      { title: "The 13th Warrior", year: 1999, month: 8, genre: "Adventure", budget: 160000000, revenue: 61698899, vote_average: 6.4 },
+
+      // Tentpole ($60M-$150M)
+      { title: "Harry Potter and the Deathly Hallows: Part 2", year: 2011, month: 7, genre: "Adventure", budget: 125000000, revenue: 1342000000, vote_average: 7.9 },
+      { title: "Frozen", year: 2013, month: 11, genre: "Animation", budget: 150000000, revenue: 1274219009, vote_average: 7.3 },
+      { title: "The Lord of the Rings: The Return of the King", year: 2003, month: 12, genre: "Adventure", budget: 94000000, revenue: 1118888979, vote_average: 8.1 },
+      { title: "Finding Nemo", year: 2003, month: 5, genre: "Animation", budget: 94000000, revenue: 940335536, vote_average: 7.6 },
+      { title: "Zootopia", year: 2016, month: 2, genre: "Animation", budget: 150000000, revenue: 1023784195, vote_average: 7.7 },
+      { title: "Gravity", year: 2013, month: 10, genre: "Sci-Fi", budget: 105000000, revenue: 716392705, vote_average: 7.3 },
+      { title: "The Martian", year: 2015, month: 9, genre: "Sci-Fi", budget: 108000000, revenue: 630161890, vote_average: 7.6 },
+      { title: "The Revenant", year: 2015, month: 12, genre: "Drama", budget: 135000000, revenue: 532950503, vote_average: 7.3 },
+      { title: "The Wolf of Wall Street", year: 2013, month: 12, genre: "Crime", budget: 100000000, revenue: 392000694, vote_average: 7.9 },
+      { title: "Gone Girl", year: 2014, month: 10, genre: "Thriller", budget: 61000000, revenue: 369330363, vote_average: 7.9 },
+      { title: "Zodiac", year: 2007, month: 3, genre: "Crime", budget: 65000000, revenue: 84785914, vote_average: 7.3 },
+      { title: "Mars Needs Moms", year: 2011, month: 3, genre: "Animation", budget: 150000000, revenue: 38992758, vote_average: 5.5 },
+      { title: "R.I.P.D.", year: 2013, month: 7, genre: "Action", budget: 130000000, revenue: 78324220, vote_average: 5.4 },
+      { title: "Children of Men", year: 2006, month: 9, genre: "Sci-Fi", budget: 76000000, revenue: 69959751, vote_average: 7.4 },
+      { title: "Blackhat", year: 2015, month: 1, genre: "Thriller", budget: 70000000, revenue: 19665004, vote_average: 5.1 },
+
+      // Mid ($15M-$60M)
+      { title: "Deadpool", year: 2016, month: 2, genre: "Action", budget: 58000000, revenue: 783112979, vote_average: 7.4 },
+      { title: "Joker", year: 2019, month: 10, genre: "Crime", budget: 50000000, revenue: 1074251311, vote_average: 8.2 },
+      { title: "The Lion King", year: 1994, month: 6, genre: "Animation", budget: 45000000, revenue: 788241776, vote_average: 8.0 },
+      { title: "The Sixth Sense", year: 1999, month: 8, genre: "Thriller", budget: 40000000, revenue: 672806292, vote_average: 7.7 },
+      { title: "The Hangover", year: 2009, month: 6, genre: "Comedy", budget: 35000000, revenue: 467483912, vote_average: 7.2 },
+      { title: "La La Land", year: 2016, month: 11, genre: "Romance", budget: 30000000, revenue: 445435700, vote_average: 7.9 },
+      { title: "A Quiet Place", year: 2018, month: 4, genre: "Horror", budget: 17000000, revenue: 340939361, vote_average: 7.4 },
+      { title: "The Conjuring", year: 2013, month: 7, genre: "Horror", budget: 20000000, revenue: 318000141, vote_average: 7.4 },
+      { title: "Knives Out", year: 2019, month: 11, genre: "Crime", budget: 40000000, revenue: 311400000, vote_average: 7.8 },
+      { title: "Bridesmaids", year: 2011, month: 5, genre: "Comedy", budget: 32500000, revenue: 288383523, vote_average: 6.5 },
+      { title: "Crazy Rich Asians", year: 2018, month: 8, genre: "Romance", budget: 30000000, revenue: 238532921, vote_average: 7.1 },
+      { title: "Hidden Figures", year: 2016, month: 12, genre: "Drama", budget: 25000000, revenue: 230698791, vote_average: 7.8 },
+      { title: "Baby Driver", year: 2017, month: 6, genre: "Crime", budget: 34000000, revenue: 226945087, vote_average: 7.2 },
+      { title: "12 Years a Slave", year: 2013, month: 10, genre: "Drama", budget: 20000000, revenue: 187000000, vote_average: 7.9 },
+      { title: "The Grand Budapest Hotel", year: 2014, month: 2, genre: "Comedy", budget: 30000000, revenue: 174600318, vote_average: 8.0 },
+      { title: "The Notebook", year: 2004, month: 6, genre: "Romance", budget: 29000000, revenue: 115603229, vote_average: 7.7 },
+      { title: "Scott Pilgrim vs. the World", year: 2010, month: 8, genre: "Comedy", budget: 60000000, revenue: 47664559, vote_average: 7.2 },
+      { title: "Dredd", year: 2012, month: 9, genre: "Action", budget: 45000000, revenue: 41037742, vote_average: 6.6 },
+      { title: "Aloha", year: 2015, month: 5, genre: "Romance", budget: 37000000, revenue: 26250020, vote_average: 5.2 },
+      { title: "Free State of Jones", year: 2016, month: 6, genre: "Drama", budget: 50000000, revenue: 25035950, vote_average: 6.6 },
+      { title: "Warrior", year: 2011, month: 9, genre: "Drama", budget: 25000000, revenue: 23057115, vote_average: 7.7 },
+
+      // Indie (<$15M)
+      { title: "Slumdog Millionaire", year: 2008, month: 11, genre: "Drama", budget: 15000000, revenue: 377910544, vote_average: 7.6 },
+      { title: "My Big Fat Greek Wedding", year: 2002, month: 4, genre: "Comedy", budget: 5000000, revenue: 368744044, vote_average: 6.2 },
+      { title: "The Fault in Our Stars", year: 2014, month: 6, genre: "Romance", budget: 12000000, revenue: 307166834, vote_average: 7.6 },
+      { title: "Split", year: 2016, month: 1, genre: "Horror", budget: 9000000, revenue: 276921998, vote_average: 7.0 },
+      { title: "Parasite", year: 2019, month: 5, genre: "Thriller", budget: 11400000, revenue: 258773645, vote_average: 8.5 },
+      { title: "Get Out", year: 2017, month: 2, genre: "Horror", budget: 4500000, revenue: 252434250, vote_average: 7.2 },
+      { title: "The Blair Witch Project", year: 1999, month: 7, genre: "Horror", budget: 60000, revenue: 248000000, vote_average: 6.3 },
+      { title: "Juno", year: 2007, month: 12, genre: "Comedy", budget: 7500000, revenue: 231411584, vote_average: 7.0 },
+      { title: "Pulp Fiction", year: 1994, month: 9, genre: "Crime", budget: 8000000, revenue: 213928762, vote_average: 8.3 },
+      { title: "Paranormal Activity", year: 2007, month: 9, genre: "Horror", budget: 15000, revenue: 193355800, vote_average: 5.9 },
+      { title: "Saw", year: 2004, month: 10, genre: "Horror", budget: 1200000, revenue: 103911669, vote_average: 7.2 },
+      { title: "Moonlight", year: 2016, month: 10, genre: "Drama", budget: 4000000, revenue: 65046687, vote_average: 7.3 },
+      { title: "Ex Machina", year: 2015, month: 1, genre: "Sci-Fi", budget: 15000000, revenue: 36869414, vote_average: 7.6 },
+      { title: "Whiplash", year: 2014, month: 10, genre: "Drama", budget: 3300000, revenue: 13092000, vote_average: 8.3 },
+      { title: "Under the Skin", year: 2013, month: 3, genre: "Sci-Fi", budget: 13300000, revenue: 5380251, vote_average: 6.0 },
+      { title: "Green Room", year: 2015, month: 4, genre: "Horror", budget: 5000000, revenue: 3220371, vote_average: 6.7 },
+      { title: "Good Time", year: 2017, month: 8, genre: "Crime", budget: 4500000, revenue: 3283369, vote_average: 7.3 },
+      { title: "The Neon Demon", year: 2016, month: 6, genre: "Thriller", budget: 7000000, revenue: 1333124, vote_average: 6.4 },
+      { title: "Frank", year: 2014, month: 5, genre: "Comedy", budget: 7000000, revenue: 645186, vote_average: 6.8 }
+    ];
+
+    const MOVIES = RAW_MOVIES.map((m, idx) => {
+      const profit = m.revenue - m.budget;
+      const roi = (profit / m.budget) * 100;
+      const outcome = profit > 0 ? "Profitable" : "Loss";
+      let tier = "Mid ($15M-$60M)";
+      if (m.budget < 15000000) tier = "Indie (<$15M)";
+      else if (m.budget <= 60000000) tier = "Mid ($15M-$60M)";
+      else if (m.budget <= 150000000) tier = "Tentpole ($60M-$150M)";
+      else tier = "Blockbuster (>$150M)";
+
+      return { id: idx + 1, ...m, profit, roi, outcome, tier };
+    });
+
+    // =========================================================================
+    // 2. STATE & HELPERS
+    // =========================================================================
+    const state = {
+      tier: "All",
+      outcome: "All",
+      genre: "All",
+      maxBudget: 300000000,
+      sortBy: "revenue",
+      sortDir: "desc"
+    };
+
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const CYAN_PRIMARY = "#0891b2";   // Cyan-600
+    const CYAN_LIGHT = "#67e8f9";     // Cyan-300
+    const SLATE_LOSS = "#94a3b8";     // Slate-400
+
+    function formatCurrency(val) {
+      const abs = Math.abs(val);
+      const sign = val < 0 ? "-" : "";
+      if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+      if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(0)}K`;
+      return `${sign}$${abs.toLocaleString()}`;
+    }
+
+    function formatPercent(val) {
+      const sign = val > 0 ? "+" : "";
+      if (Math.abs(val) >= 10000) return `${sign}${(val / 1000).toFixed(1)}k%`;
+      return `${sign}${val.toFixed(1)}%`;
+    }
+
+    function getMedian(arr) {
+      if (!arr.length) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function getFilteredMovies() {
+      return MOVIES.filter(m => {
+        if (state.tier !== "All" && m.tier !== state.tier) return false;
+        if (state.outcome !== "All" && m.outcome !== state.outcome) return false;
+        if (state.genre !== "All" && m.genre !== state.genre) return false;
+        if (m.budget > state.maxBudget) return false;
+        return true;
+      });
+    }
+
+    // =========================================================================
+    // 3. UPDATE KPI CARDS
+    // =========================================================================
+    function updateKPIs(filtered) {
+      const total = MOVIES.length;
+      const count = filtered.length;
+      const pct = ((count / total) * 100).toFixed(0);
+
+      document.getElementById("kpiCount").textContent = `${count} films`;
+      document.getElementById("kpiCountPct").textContent = `${pct}% of displayed sample`;
+
+      if (count === 0) {
+        document.getElementById("kpiMedianBudget").textContent = "$0";
+        document.getElementById("kpiMedianRevenue").textContent = "$0";
+        document.getElementById("kpiMedianProfit").textContent = "$0";
+        document.getElementById("kpiProfitRate").textContent = "0%";
+        document.getElementById("kpiMedianROI").textContent = "Median ROI: 0%";
+        return;
+      }
+
+      const medBudget = getMedian(filtered.map(m => m.budget));
+      const medRevenue = getMedian(filtered.map(m => m.revenue));
+      const medProfit = getMedian(filtered.map(m => m.profit));
+      const medROI = getMedian(filtered.map(m => m.roi));
+      const profitRate = ((filtered.filter(m => m.outcome === "Profitable").length / count) * 100).toFixed(1);
+
+      document.getElementById("kpiMedianBudget").textContent = formatCurrency(medBudget);
+      document.getElementById("kpiMedianRevenue").textContent = formatCurrency(medRevenue);
+      document.getElementById("kpiMedianProfit").textContent = formatCurrency(medProfit);
+      document.getElementById("kpiProfitRate").textContent = `${profitRate}% Hit Rate`;
+      document.getElementById("kpiMedianROI").textContent = `Median ROI: ${formatPercent(medROI)}`;
+    }
+
+    // =========================================================================
+    // 4. PLOTLY CHARTS (CYAN & WHITE, ARIAL, MINIMAL)
+    // =========================================================================
+    const PLOT_CONFIG = { responsive: true, displayModeBar: false };
+
+    function makeFinancialTraces(filtered, metric) {
+      const profitable = filtered.filter(m => m.outcome === "Profitable");
+      const loss = filtered.filter(m => m.outcome === "Loss");
+      const value = metric === "profit" ? m => m.profit : m => Math.min(m.roi, 5000);
+      const makeTrace = (items, label, color) => ({
+        x: items.map(m => m.budget), y: items.map(value), customdata: items,
+        name: `${label} (${items.length})`, mode: "markers", type: "scatter",
+        marker: { color, size: 9, opacity: 0.85, line: { color: "#ffffff", width: 1 } },
+        hovertemplate: "<b>%{customdata.title}</b> (%{customdata.year})<br>" +
+          "Genre: %{customdata.genre}<br>Budget: $%{customdata.budget:,.0f}<br>" +
+          "Revenue: $%{customdata.revenue:,.0f}<br>Net Profit: $%{customdata.profit:,.0f}<br>" +
+          "ROI: %{customdata.roi:.1f}%<extra></extra>"
+      });
+      return [makeTrace(profitable, "Profitable", CYAN_PRIMARY), makeTrace(loss, "Loss", SLATE_LOSS)];
+    }
+
+    function financialChartLayout(metric) {
+      const isProfit = metric === "profit";
+      return {
+        margin: { l: 70, r: 20, t: 15, b: 55 },
+        font: { family: "Arial, sans-serif", color: "#0f172a", size: 12 },
+        paper_bgcolor: "#ffffff", plot_bgcolor: "#ffffff",
+        legend: { orientation: "h", y: 1.08, x: 1, xanchor: "right" },
+        xaxis: { title: "Production Budget (USD)", gridcolor: "#ecfeff", tickformat: "$,.0s" },
+        yaxis: { title: isProfit ? "Net Profit (USD)" : "ROI (%)", gridcolor: "#ecfeff",
+          tickformat: isProfit ? "$,.0s" : ".0f" },
+        shapes: [{ type: "line", x0: 0, x1: 1, xref: "paper", y0: 0, y1: 0, yref: "y",
+          line: { color: "#0891b2", width: 1.5, dash: "dash" } }]
+      };
+    }
+
+    function attachMovieSelection(chartId) {
+      document.getElementById(chartId).on("plotly_click", data => {
+        if (data && data.points && data.points.length) showSpotlight(data.points[0].customdata);
+      });
+    }
+
+    function renderProfitChart(filtered) {
+      Plotly.newPlot("profitChart", makeFinancialTraces(filtered, "profit"), financialChartLayout("profit"), PLOT_CONFIG);
+      attachMovieSelection("profitChart");
+    }
+
+    function renderROIChart(filtered) {
+      Plotly.newPlot("roiChart", makeFinancialTraces(filtered, "roi"), financialChartLayout("roi"), PLOT_CONFIG);
+      attachMovieSelection("roiChart");
+    }
+
+    // 5. TABLE & SPOTLIGHT
+    // =========================================================================
+    function renderTable(filtered) {
+      const tbody = document.getElementById("moviesTableBody");
+      const sorted = [...filtered].sort((a, b) => {
+        let va = a[state.sortBy];
+        let vb = b[state.sortBy];
+        if (typeof va === "string") {
+          return state.sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        return state.sortDir === "asc" ? va - vb : vb - va;
+      });
+
+      document.getElementById("tableSummaryText").textContent = `Showing ${sorted.length} matching movies (click header to sort)`;
+
+      if (!sorted.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">No films match the selected filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sorted.map(m => {
+        const isProfit = m.outcome === "Profitable";
+        return `
+          <tr data-id="${m.id}" class="movie-row hover:bg-cyan-50/60 cursor-pointer">
+            <td class="py-2.5 px-4 font-bold text-slate-900">${m.title}</td>
+            <td class="py-2.5 px-3 text-slate-600">${m.year}</td>
+            <td class="py-2.5 px-3 text-slate-700">${m.genre}</td>
+            <td class="py-2.5 px-3 text-right text-slate-700">${formatCurrency(m.budget)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatCurrency(m.revenue)}</td>
+            <td class="py-2.5 px-3 text-right font-bold ${isProfit ? "text-cyan-700" : "text-slate-500"}">${formatCurrency(m.profit)}</td>
+            <td class="py-2.5 px-3 text-right ${isProfit ? "text-cyan-700" : "text-slate-500"}">${formatPercent(m.roi)}</td>
+            <td class="py-2.5 px-4 text-right text-slate-700">${m.vote_average.toFixed(1)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.querySelectorAll(".movie-row").forEach(row => {
+        row.addEventListener("click", () => {
+          const movie = MOVIES.find(x => x.id === Number(row.dataset.id));
+          if (movie) showSpotlight(movie);
+        });
+      });
+    }
+
+    function showSpotlight(m) {
+      const strip = document.getElementById("selectedMovieStrip");
+      strip.classList.remove("hidden");
+      document.getElementById("spotTitle").textContent = `${m.title} (${m.year})`;
+      document.getElementById("spotDetails").textContent =
+        `| Genre: ${m.genre} | Budget: ${formatCurrency(m.budget)} | Revenue: ${formatCurrency(m.revenue)} | Net Profit: ${formatCurrency(m.profit)} | ROI: ${formatPercent(m.roi)} | Rating: ${m.vote_average}/10`;
+    }
+
+    // =========================================================================
+    // 6. EVENTS & INITIALIZATION
+    // =========================================================================
+    function refreshAll() {
+      const filtered = getFilteredMovies();
+      updateKPIs(filtered);
+      renderProfitChart(filtered);
+      renderROIChart(filtered);
+      renderTable(filtered);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("tierFilter").addEventListener("change", e => {
+        state.tier = e.target.value;
+        refreshAll();
+      });
+
+      document.getElementById("outcomeFilter").addEventListener("change", e => {
+        state.outcome = e.target.value;
+        refreshAll();
+      });
+
+      document.getElementById("genreFilter").addEventListener("change", e => {
+        state.genre = e.target.value;
+        refreshAll();
+      });
+
+      document.getElementById("closeSpotlightBtn").addEventListener("click", () => {
+        document.getElementById("selectedMovieStrip").classList.add("hidden");
+      });
+
+      const budgetSlider = document.getElementById("budgetSlider");
+      const budgetSliderValue = document.getElementById("budgetSliderValue");
+      budgetSlider.addEventListener("input", e => {
+        state.maxBudget = Number(e.target.value);
+        budgetSliderValue.textContent = state.maxBudget >= 1000000
+          ? `$${(state.maxBudget / 1000000).toFixed(0)}M`
+          : `$${state.maxBudget.toLocaleString()}`;
+        refreshAll();
+      });
+
+      document.querySelectorAll(".sort-header").forEach(th => {
+        th.addEventListener("click", () => {
+          const col = th.dataset.sort;
+          if (state.sortBy === col) {
+            state.sortDir = state.sortDir === "desc" ? "asc" : "desc";
+          } else {
+            state.sortBy = col;
+            state.sortDir = "desc";
+          }
+          document.querySelectorAll(".sort-icon").forEach(ic => ic.textContent = "↕");
+          th.querySelector(".sort-icon").textContent = state.sortDir === "desc" ? "↓" : "↑";
+          renderTable(getFilteredMovies());
+        });
+      });
+
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
